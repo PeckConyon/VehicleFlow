@@ -14,3 +14,25 @@ GET {{VehicleFlow.Booking.Api_HostAddress}}/Health/database
 Accept: application/json
 
 ###
+
+
+GET {{VehicleFlow.Booking.Api_HostAddress}}/api/tenants
+Accept: application/json
+
+###
+
+# Replace this value with the first tenant ID returned by GET /api/tenants.
+@firstTenantId = 11111111-1111-1111-1111-111111111111
+
+POST {{VehicleFlow.Booking.Api_HostAddress}}/api/tenants/{{firstTenantId}}/customers
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Sam"
+}
+
+###
+
+GET {{VehicleFlow.Booking.Api_HostAddress}}/api/tenants/{{firstTenantId}}/customers
+Accept: application/json

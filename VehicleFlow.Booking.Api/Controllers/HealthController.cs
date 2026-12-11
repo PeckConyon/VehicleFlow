@@ -28,9 +28,9 @@ namespace VehicleFlow.Booking.Api.Controllers
 
         [HttpGet]
         [Route("database")]
-        public async Task<IActionResult> CheckDBConnection()
+        public async Task<IActionResult> CheckDBConnection(CancellationToken cancellationToken)
         {
-            bool canConnect = await _dbContext.Database.CanConnectAsync();
+            bool canConnect = await _dbContext.Database.CanConnectAsync(cancellationToken);
             var status = new
             {
                 service = "Database Connectivity",

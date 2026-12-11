@@ -16,7 +16,7 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211065532_InitialCreate";
+    public override string LastMigrationId => "20261211074824_AddTenants";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -52,7 +52,53 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("TenantId");
+
                 b.ToTable("Customers");
+            });
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Tenant", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.ToTable("Tenants");
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("11111111-1111-1111-1111-111111111111"),
+                        Name = "Development Tenant"
+                    },
+                    new
+                    {
+                        Id = new Guid("22222222-2222-2222-2222-222222222222"),
+                        Name = "Second Transport Company"
+                    });
+            });
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Customer", b =>
+            {
+                b.HasOne("VehicleFlow.Booking.Api.Entities.Tenant", "Tenant")
+                    .WithMany("Customers")
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Tenant");
+            });
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Tenant", b =>
+            {
+                b.Navigation("Customers");
             });
 #pragma warning restore 612, 618
     }
