@@ -1,0 +1,11 @@
+@VehicleFlow.Booking.Api_HostAddress = http://localhost:5085
+
+GET {{VehicleFlow.Booking.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{VehicleFlow.Booking.Api_HostAddress}}/Health/
+Accept: application/json
+
+###

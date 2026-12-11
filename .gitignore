@@ -1,0 +1,37 @@
+# Visual Studio and local settings
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+.codex-build/
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# Frontend dependencies and generated output
+node_modules/
+dist/
+build/
+.vite/
+playwright-report/
+test-results/
+
+# Local credentials and overrides
+.env
+.env.*
+!.env.example
+!.env.*.example
+appsettings.Local.json
+*.pfx
+*.p12
+
+# OS files and logs
+.DS_Store
+Thumbs.db
+*.log
