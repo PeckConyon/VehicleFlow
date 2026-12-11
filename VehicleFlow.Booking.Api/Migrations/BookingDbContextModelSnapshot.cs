@@ -16,7 +16,7 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211084226_AddBookings";
+    public override string LastMigrationId => "20261211112446_AddTransactionalOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,6 +32,11 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<long>("AggregateVersion")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(1L);
 
                 b.Property<decimal>("AgreedFare")
                     .HasPrecision(18, 2)
@@ -127,6 +132,72 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Customers");
+            });
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.OutboxMessage", b =>
+            {
+                var sequence = b.Property<long>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(sequence);
+
+                b.Property<long>("AggregateVersion")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid>("BookingId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("MessageKey")
+                    .IsRequired()
+                    .HasMaxLength(73)
+                    .HasColumnType("nvarchar(73)");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime?>("PublishedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("SchemaVersion")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Topic")
+                    .IsRequired()
+                    .HasMaxLength(249)
+                    .HasColumnType("nvarchar(249)");
+
+                b.HasKey("Sequence");
+
+                b.HasIndex("EventId")
+                    .IsUnique();
+
+                b.HasIndex("Sequence")
+                    .HasDatabaseName("IX_OutboxMessages_PendingSequence")
+                    .HasFilter("[PublishedAtUtc] IS NULL");
+
+                b.HasIndex("TenantId", "BookingId", "AggregateVersion")
+                    .IsUnique();
+
+                b.ToTable("OutboxMessages", t =>
+                    {
+                        t.HasCheckConstraint("CK_OutboxMessages_PayloadJson", "ISJSON([Payload]) = 1");
+                    });
             });
 
         modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Tenant", b =>

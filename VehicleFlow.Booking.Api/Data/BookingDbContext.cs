@@ -13,9 +13,27 @@ public class BookingDbContext : DbContext
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<Entities.Booking> Bookings => Set<Entities.Booking>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(m => m.Sequence);
+            entity.Property(m => m.Sequence).UseIdentityColumn();
+            entity.HasIndex(m => m.EventId).IsUnique();
+            entity.HasIndex(m => new { m.TenantId, m.BookingId, m.AggregateVersion }).IsUnique();
+            entity.HasIndex(m => m.Sequence).HasFilter("[PublishedAtUtc] IS NULL")
+                .HasDatabaseName("IX_OutboxMessages_PendingSequence");
+            entity.Property(m => m.EventType).IsRequired().HasMaxLength(100);
+            entity.Property(m => m.Topic).IsRequired().HasMaxLength(249);
+            entity.Property(m => m.MessageKey).IsRequired().HasMaxLength(73);
+            entity.Property(m => m.Payload).IsRequired();
+            entity.ToTable("OutboxMessages", table =>
+                table.HasCheckConstraint("CK_OutboxMessages_PayloadJson", "ISJSON([Payload]) = 1"));
+        });
 
         modelBuilder.Entity<Tenant>(entity =>
         {
@@ -45,6 +63,7 @@ public class BookingDbContext : DbContext
             entity.Property(b => b.Currency).IsRequired().HasMaxLength(3).IsUnicode(false);
             entity.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);
             entity.Property(b => b.RowVersion).IsRowVersion();
+            entity.Property(b => b.AggregateVersion).HasDefaultValue(1L);
             entity.HasIndex(b => new { b.TenantId, b.PlannedStartUtc });
 
             entity.HasOne(b => b.Tenant)

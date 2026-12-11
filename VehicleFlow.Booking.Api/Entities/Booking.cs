@@ -18,5 +18,6 @@ public class Booking
     public Guid? DriverId { get; set; }
     public Guid? VehicleId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+    public long AggregateVersion { get; set; } = 1;
     public byte[] RowVersion { get; set; } = [];
 }
