@@ -34,7 +34,8 @@ namespace VehicleFlow.Booking.Api.Controllers
             var status = new
             {
                 service = "Database Connectivity",
-                status = canConnect ? "Healthy" : "Unhealthy"   
+                status = canConnect ? "Healthy" : "Unhealthy",
+                dbName = _dbContext.Database.GetDbConnection().Database,
             };
             return Ok(status);
         }
