@@ -11,6 +11,7 @@ public class BookingDbContext : DbContext
 
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<Entities.Booking> Bookings => Set<Entities.Booking>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,9 +36,42 @@ public class BookingDbContext : DbContext
             });
         });
 
+        modelBuilder.Entity<Entities.Booking>(entity =>
+        {
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.PickupDescription).IsRequired().HasMaxLength(500);
+            entity.Property(b => b.DropOffDescription).IsRequired().HasMaxLength(500);
+            entity.Property(b => b.AgreedFare).HasPrecision(18, 2);
+            entity.Property(b => b.Currency).IsRequired().HasMaxLength(3).IsUnicode(false);
+            entity.Property(b => b.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(b => b.RowVersion).IsRowVersion();
+            entity.HasIndex(b => new { b.TenantId, b.PlannedStartUtc });
+
+            entity.HasOne(b => b.Tenant)
+                .WithMany()
+                .HasForeignKey(b => b.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The composite foreign key prevents referencing another tenant's customer.
+            entity.HasOne(b => b.Customer)
+                .WithMany(c => c.Bookings)
+                .HasForeignKey(b => new { b.TenantId, b.CustomerId })
+                .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable("Bookings", table =>
+            {
+                table.HasCheckConstraint("CK_Bookings_PositiveFare", "[AgreedFare] > 0");
+                table.HasCheckConstraint("CK_Bookings_PlannedInterval", "[PlannedEndUtc] > [PlannedStartUtc]");
+                table.HasCheckConstraint("CK_Bookings_Status",
+                    "[Status] IN ('Created', 'Assigned', 'InProgress', 'Completed', 'Cancelled')");
+            });
+        });
+
         modelBuilder.Entity<Customer>(entity =>
         {
             entity.HasKey(c => c.Id);
+            entity.HasAlternateKey(c => new { c.TenantId, c.Id });
 
             entity.Property(c => c.Name)
                 .IsRequired()

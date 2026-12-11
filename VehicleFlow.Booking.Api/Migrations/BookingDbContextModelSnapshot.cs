@@ -16,7 +16,7 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211074824_AddTenants";
+    public override string LastMigrationId => "20261211084226_AddBookings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,80 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Booking", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("AgreedFare")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(3)");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("DriverId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("DropOffDescription")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("PickupDescription")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTime>("PlannedEndUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("PlannedStartUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("VehicleId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TenantId", "CustomerId");
+
+                b.HasIndex("TenantId", "PlannedStartUtc");
+
+                b.ToTable("Bookings", t =>
+                    {
+                        t.HasCheckConstraint("CK_Bookings_PlannedInterval", "[PlannedEndUtc] > [PlannedStartUtc]");
+
+                        t.HasCheckConstraint("CK_Bookings_PositiveFare", "[AgreedFare] > 0");
+
+                        t.HasCheckConstraint("CK_Bookings_Status", "[Status] IN ('Created', 'Assigned', 'InProgress', 'Completed', 'Cancelled')");
+                    });
+            });
 
         modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Customer", b =>
             {
@@ -51,8 +125,6 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uniqueidentifier");
 
                 b.HasKey("Id");
-
-                b.HasIndex("TenantId");
 
                 b.ToTable("Customers");
             });
@@ -85,6 +157,26 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Booking", b =>
+            {
+                b.HasOne("VehicleFlow.Booking.Api.Entities.Tenant", "Tenant")
+                    .WithMany()
+                    .HasForeignKey("TenantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("VehicleFlow.Booking.Api.Entities.Customer", "Customer")
+                    .WithMany("Bookings")
+                    .HasForeignKey("TenantId", "CustomerId")
+                    .HasPrincipalKey("TenantId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Customer");
+
+                b.Navigation("Tenant");
+            });
+
         modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Customer", b =>
             {
                 b.HasOne("VehicleFlow.Booking.Api.Entities.Tenant", "Tenant")
@@ -94,6 +186,11 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Tenant");
+            });
+
+        modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Customer", b =>
+            {
+                b.Navigation("Bookings");
             });
 
         modelBuilder.Entity("VehicleFlow.Booking.Api.Entities.Tenant", b =>
