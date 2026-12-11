@@ -9,3 +9,8 @@ GET {{VehicleFlow.Booking.Api_HostAddress}}/Health/
 Accept: application/json
 
 ###
+
+GET {{VehicleFlow.Booking.Api_HostAddress}}/Health/database
+Accept: application/json
+
+###

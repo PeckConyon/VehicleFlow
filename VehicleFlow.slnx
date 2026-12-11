@@ -1,3 +1,9 @@
 <Solution>
+ <Folder Name="/Solution Items/">
+  <File Path=".env" />
+  <File Path=".gitignore" />
+    <File Path="compose.yaml" />
+  <File Path="README.md" />
+  </Folder>
   <Project Path="VehicleFlow.Booking.Api/VehicleFlow.Booking.Api.csproj" />
 </Solution>
