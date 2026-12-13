@@ -76,7 +76,7 @@ flowchart TD
     end
     SAVE --> BOOK
     SAVE --> OUTBOX
-    OUTBOX -.-> PUB["Outbox publisher - planned"]
+    OUTBOX -.-> PUB["Outbox publisher - session lock or leases (planned)"]
     PUB -.-> K["Apache Kafka - planned"]
 
     K -.-> DC["Dispatch consumer group - planned"]
@@ -142,6 +142,8 @@ The database health endpoint currently returns HTTP 200 even when its JSON statu
 
 ## Outbox and event contract
 
+See [Reading a VehicleFlow booking event](docs/booking-event-fields.md) for examples of versions, tracing IDs and retries.
+
 `OutboxMessages` stores a sequence, stable event ID, tenant/booking IDs, aggregate version, event type and schema version, topic, key, JSON payload, occurrence time, and nullable publication time. A null `PublishedAtUtc` means pending. Unique constraints protect event identity and the booking's event version.
 
 The serialized `BookingEventEnvelope<BookingCreatedData>` contains:
@@ -154,6 +156,19 @@ The serialized `BookingEventEnvelope<BookingCreatedData>` contains:
 Creation starts aggregate version 1. Future transitions must increment it. Correlation and causation currently both use the HTTP request identifier. Notification recipients are empty until validated user accounts exist.
 
 The planned topic is `vehicleflow.booking-events.v1`, keyed by `{tenantId}:{bookingId}`. No Kafka messages are sent yet. Kafka retries must reuse the stored event ID and payload. An outbox does not prevent repeated HTTP requests from creating separate bookings; command idempotency is still pending.
+
+### Publisher coordination (planned)
+
+The Booking service will support two publishing strategies. All workers will use the same strategy during a run.
+
+| Phase | Strategy | Behavior and trade-off |
+|---|---|---|
+| 1 | SQL Server `sp_getapplock` | One worker holds an exclusive session lock and publishes pending rows sequentially. Another worker can take over when the session ends. A failed message delays all bookings. |
+| 2 | Lease-based claiming | Workers atomically claim the earliest pending event for different bookings in parallel. Expired claims can be recovered. A claim token prevents a stale worker from marking a reclaimed row published. Later versions of the same booking wait. |
+
+Both modes will mark `PublishedAtUtc` only after Kafka acknowledges the send. On shutdown, workers will stop taking work, wait a bounded time for active sends and leave uncertain deliveries pending. Retries reuse the original event ID so consumer inboxes can recognize duplicates.
+
+**Phase 3** will compare throughput, oldest pending event age, recovery time and duplicate deliveries under the same workload. Tests will cover competing workers, lock loss, lease expiry, shutdown during publishing and crashes after acknowledgement. Both modes must preserve per-booking order and prevent duplicate business effects.
 
 ## Run locally
 
@@ -234,7 +249,7 @@ That check is development evidence, not a committed automated test suite. A repe
 
 1. Finish the Booking service foundation: authentication, trusted tenant membership, role-based access, and command idempotency.
 2. Add driver/vehicle management, assignment, start/complete/cancel transitions, and database-backed scheduling conflict protection.
-3. Configure one Kafka broker/controller in KRaft mode and implement ordered outbox publishing with acknowledgements, retries, and crash recovery.
+3. Configure one Kafka broker/controller in KRaft mode and implement ordered outbox publishing with a single active worker, then parallel leases and comparison tests.
 4. Implement Dispatch, Notifications, and Billing with separate databases, inbox deduplication, and independent consumer groups.
 5. Build the React frontend with API polling, pending/error states, and tenant identity derived from login.
 6. Verify duplicates, outages, rebalances, consumer scaling, dead letters, and controlled service-specific replay.
