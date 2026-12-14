@@ -16,7 +16,7 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211112446_AddTransactionalOutbox";
+    public override string LastMigrationId => "20261213082255_AddOutboxRetryTracking";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -145,6 +145,11 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("AggregateVersion")
                     .HasColumnType("bigint");
 
+                b.Property<int>("AttemptCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int")
+                    .HasDefaultValue(0);
+
                 b.Property<Guid>("BookingId")
                     .HasColumnType("uniqueidentifier");
 
@@ -156,10 +161,20 @@ partial class BookingDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<DateTime?>("LastAttemptAtUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
                 b.Property<string>("MessageKey")
                     .IsRequired()
                     .HasMaxLength(73)
                     .HasColumnType("nvarchar(73)");
+
+                b.Property<DateTime?>("NextAttemptAtUtc")
+                    .HasColumnType("datetime2");
 
                 b.Property<DateTime>("OccurredAtUtc")
                     .HasColumnType("datetime2");

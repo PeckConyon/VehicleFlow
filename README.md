@@ -17,16 +17,19 @@ This monorepo is designed for reliable booking workflows, live dashboards, strea
 - SQL Server row versions for optimistic concurrency; booking state transitions are not implemented yet.
 - Transactional outbox persistence: a new booking and its `BookingCreated` event are saved by one EF Core `SaveChangesAsync` call, atomically in SQL Server.
 
+- A single KRaft broker, topic initialization and a background outbox publisher with SQL session locking and retries.
+
 Apply the checked-in migrations to enable these tables in a local database. Existing bookings are not backfilled with creation events.
 
-**Not implemented yet:** authentication, tenant-membership authorization, driver/vehicle management, booking transitions, command idempotency, Kafka infrastructure and publishing, consumer services/inboxes, frontend, SignalR, and analytics. The frontend folder is a placeholder. The current tenant route parameter selects data; it is not proof that the caller is authorized to access that tenant.
+**Not implemented yet:** authentication, tenant-membership authorization, driver/vehicle management, booking transitions, command idempotency, consumer services/inboxes, frontend, SignalR, and analytics. The frontend folder is a placeholder. The current tenant route parameter selects data; it is not proof that the caller is authorized to access that tenant.
 
 ## Repository layout
 
 ```text
 VehicleFlow/
 |-- VehicleFlow.slnx
-|-- compose.yaml                      # SQL Server only, currently
+|-- compose.yaml                      # SQL Server, Kafka and topic setup
+|-- docs/diagrams/                    # Editable Mermaid walkthroughs
 |-- VehicleFlow.Booking.Api/
 |   |-- Controllers/                  # Health, tenants, customers, bookings
 |   |-- Data/                         # BookingDbContext and mappings
@@ -51,19 +54,41 @@ Git does not track empty directories; `.gitkeep` preserves the frontend folder u
 |---|---|
 | Backend | ASP.NET Core on .NET 11 |
 | Persistence | SQL Server 2022 and Entity Framework Core |
-| Local infrastructure | Docker Compose for SQL Server; Kafka configuration pending |
+| Local infrastructure | Docker Compose for SQL Server and Kafka |
 | Frontend | React and TypeScript (planned) |
-| Event broker | Apache Kafka in KRaft mode (planned) |
-| Kafka client | Confluent.Kafka (planned) |
+| Event broker | Apache Kafka in KRaft mode |
+| Kafka client | Confluent.Kafka |
 | Live UI updates | ASP.NET Core SignalR (planned, after polling) |
 | Stream analytics | Evaluate Streamiz.Kafka.Net (not selected or installed) |
 | Automated testing | xUnit, infrastructure integration tests, and Playwright (planned) |
 
 The Confluent client can communicate with Apache Kafka; a Confluent Cloud account is not part of this design. Streamiz is a community .NET implementation inspired by Kafka Streams. Apache's Kafka Streams library runs on the JVM. Analytics dependencies will be evaluated separately.
 
+## Diagram guide
+
+These editable Mermaid diagrams follow a booking from API startup to the planned dashboard. Each page includes a reading note. The full system overview follows the guide. Diagrams 12 through 16 cover routing and future scaling experiments.
+
+1. [API startup](docs/diagrams/01-startup.md) — Follow Program.cs from service registration to the first HTTP request.
+2. [Concurrent requests](docs/diagrams/02-requests.md) — See how two bookings stay separate when threads switch.
+3. [Request state and memory](docs/diagrams/03-memory.md) — Trace each booking reference from the thread pool to the managed heap.
+4. [Booking and outbox](docs/diagrams/04-booking.md) — Follow a booking from the controller to the SQL commit and Kafka.
+5. [Worker and producer lifetimes](docs/diagrams/05-scope.md) — See what gets created on each poll and what stays alive.
+6. [Lock and retry cycle](docs/diagrams/06-poll.md) — Learn how workers coordinate and why the oldest pending event can delay later ones.
+7. [Shutdown and cancellation](docs/diagrams/07-shutdown.md) — Follow the pre-send guard, the grace period and both possible SQL outcomes.
+8. [Redelivery and the transactional inbox](docs/diagrams/08-duplicates.md) — See why a successful Kafka send can still produce a duplicate.
+9. [Partitions and broker failover](docs/diagrams/09-cluster.md) — Compare the local broker with a future three-node KRaft experiment.
+10. [Consumer groups and the live dashboard](docs/diagrams/10-dashboard.md) — Trace planned downstream work through Dispatch to the browser.
+
+11. [Kafka outage and recovery](docs/diagrams/11-recovery.md)
+12. [From message key to partition](docs/diagrams/12-routing.md)
+13. [Scaling a consumer group](docs/diagrams/13-scaling.md)
+14. [Changing the partition count](docs/diagrams/14-expansion.md)
+15. [Controlled partition expansion](docs/diagrams/15-cutover.md)
+16. [Handling out-of-order events](docs/diagrams/16-versions.md)
+
 ## Intended architecture
 
-Solid lines show the implemented booking persistence path. Dashed lines show planned communication and services. Each transaction boundary below belongs to one service's own SQL Server database; there is no transaction spanning SQL Server and Kafka.
+Solid lines show the implemented booking and publishing paths. Dashed lines show planned communication and services. Each transaction boundary below belongs to one service's own SQL Server database; there is no transaction spanning SQL Server and Kafka.
 
 ```mermaid
 flowchart TD
@@ -76,8 +101,8 @@ flowchart TD
     end
     SAVE --> BOOK
     SAVE --> OUTBOX
-    OUTBOX -.-> PUB["Outbox publisher - session lock or leases (planned)"]
-    PUB -.-> K["Apache Kafka - planned"]
+    OUTBOX --> PUB["Outbox publisher - SQL session lock"]
+    PUB --> K["Apache Kafka - one broker"]
 
     K -.-> DC["Dispatch consumer group - planned"]
     K -.-> NC["Notification consumer group - planned"]
@@ -116,7 +141,7 @@ flowchart TD
     ANALYTICS -.-> AT["Analytics output topic - later"]
 ```
 
-The outbox protects the producer's intent to publish: either the booking and event both commit, or neither does. A future publisher will read pending rows, publish their stored payloads, and mark them published only after Kafka acknowledges delivery.
+The outbox protects the producer's intent to publish: either the booking and event both commit, or neither does. The publisher reads pending rows, sends their stored payloads, and marks them published only after Kafka acknowledges delivery.
 
 The transactional inbox protects each consumer from duplicate effects. A consumer will save its inbox record and business change in one local transaction, then commit the Kafka offset. If Kafka redelivers an already-processed event after a crash, its stable event ID allows the consumer to skip the duplicate. Inboxes are planned; no inbox table exists in the Booking API today.
 
@@ -155,11 +180,11 @@ The serialized `BookingEventEnvelope<BookingCreatedData>` contains:
 
 Creation starts aggregate version 1. Future transitions must increment it. Correlation and causation currently both use the HTTP request identifier. Notification recipients are empty until validated user accounts exist.
 
-The planned topic is `vehicleflow.booking-events.v1`, keyed by `{tenantId}:{bookingId}`. No Kafka messages are sent yet. Kafka retries must reuse the stored event ID and payload. An outbox does not prevent repeated HTTP requests from creating separate bookings; command idempotency is still pending.
+The booking topic is `vehicleflow.booking-events.v1`, keyed by `{tenantId}:{bookingId}`. The worker is enabled in Development. Retries reuse the stored event ID and payload. An outbox does not prevent repeated HTTP requests from creating separate bookings; command idempotency is still pending.
 
-### Publisher coordination (planned)
+### Publisher coordination
 
-The Booking service will support two publishing strategies. All workers will use the same strategy during a run.
+Phase 1 is implemented. Phase 2 is planned. Use one strategy per run.
 
 | Phase | Strategy | Behavior and trade-off |
 |---|---|---|
@@ -174,7 +199,7 @@ Both modes will mark `PublishedAtUtc` only after Kafka acknowledges the send. On
 
 Prerequisites: .NET 11 SDK, Docker Desktop running Linux containers, and optionally Visual Studio with .NET 11 support and SQL Server Management Studio.
 
-### 1. Start SQL Server
+### 1. Start SQL Server and Kafka
 
 Create an untracked `.env` file beside `compose.yaml` with your own strong local password:
 
@@ -186,7 +211,8 @@ From the repository root:
 
 ```powershell
 docker compose config --quiet
-docker compose up -d sqlserver
+docker compose up -d sqlserver kafka kafka-init
+docker compose logs kafka-init
 docker compose logs -f sqlserver
 ```
 
@@ -237,19 +263,19 @@ dotnet dev-certs https --trust
 
 Use `VehicleFlow.Booking.Api.http` to list tenants, select a tenant ID, create a customer, and use that customer's ID to create a booking. Replace placeholder IDs in the file. Follow the returned Location URL and try the list endpoints. Reading a record under a different tenant should return 404, but tenant authorization is not implemented yet.
 
-After creating a booking, inspect `OutboxMessages` in SSMS: the new `BookingCreated` row should have a null `PublishedAtUtc`. This demonstrates persistence only, not Kafka delivery.
+Inspect `OutboxMessages` in SSMS. A pending row has a null `PublishedAtUtc`. The worker may have already set this timestamp by the time you look. Match the event ID with the JSON in KafkIO on `127.0.0.1:9092`.
 
 ## Verification status
 
 Build checks have passed. An isolated SQL Server integration check applied the migrations, verified that booking creation saved both the booking and pending event, checked event metadata/payload, and forced an invalid outbox payload to confirm that neither new record persisted after failure. The temporary verification database was removed.
 
-That check is development evidence, not a committed automated test suite. A repeatable test suite, CI, Kafka recovery tests, and browser tests remain planned. Database application and endpoint results depend on the local migrations and configuration being current.
+Manual checks confirmed delivery of a BookingCreated event and recovery after a broker outage. The API saved a booking while Kafka was down. The worker reached attempt two and published after Kafka restarted without restarting the API. See the [recovery sequence](docs/diagrams/11-recovery.md). Automated recovery tests, CI and browser tests remain planned. Database application and endpoint results depend on the local migrations and configuration being current.
 
 ## Planned capabilities and roadmap
 
 1. Finish the Booking service foundation: authentication, trusted tenant membership, role-based access, and command idempotency.
 2. Add driver/vehicle management, assignment, start/complete/cancel transitions, and database-backed scheduling conflict protection.
-3. Configure one Kafka broker/controller in KRaft mode and implement ordered outbox publishing with a single active worker, then parallel leases and comparison tests.
+3. Compare the current single-publisher session lock with parallel leases and test recovery.
 4. Implement Dispatch, Notifications, and Billing with separate databases, inbox deduplication, and independent consumer groups.
 5. Build the React frontend with API polling, pending/error states, and tenant identity derived from login.
 6. Verify duplicates, outages, rebalances, consumer scaling, dead letters, and controlled service-specific replay.
@@ -259,9 +285,18 @@ That check is development evidence, not a committed automated test suite. A repe
 
 Reliability goals include offset commits only after durable processing, per-booking event order, optimistic concurrency, safe reservations, bounded retries, durable recovery records, and observable eventual consistency. The design uses at-least-once delivery and duplicate-resistant effects, not a blanket end-to-end exactly-once guarantee. Topic partitions alone do not preserve order if a future publisher sends a booking's events out of order.
 
-The initial Kafka setup will use one broker. A later cluster will use separate containers, node identities, listeners, and volumes. Multiple nodes on one laptop enable node-failure experiments but do not protect against laptop failure.
+The initial Kafka setup uses one broker. A later cluster will use separate containers, node identities, listeners, and volumes. Multiple nodes on one laptop enable node-failure experiments but do not protect against laptop failure.
 
 Invoices will be application records, not card charges. External SMS/email, real payment processing, and live GPS tracking are outside the initial implementation. No frontend or consumer startup instructions exist yet because those services are not implemented.
+
+### Optional Kafka learning milestones
+
+Start after the Booking publisher and Dispatch consumer work end to end. Keep these services optional for local development.
+
+- [ ] **Schema Registry** — Register a JSON Schema for `BookingCreated` in a test subject. Check that a compatible change passes and an incompatible fare type change fails under backward compatibility rules.
+- [ ] **Kafka Connect** — Run a Connect worker, connect KafkIO to its REST API and inspect connector and task status.
+- [ ] **Debezium and SQL Server CDC** — Capture new outbox inserts in an isolated test setup. Compare delivery, ordering and restart behavior with the .NET polling publisher. Run only one publisher per test stream and verify that retries preserve event IDs.
+- [ ] **ksqlDB** — Count `BookingCreated` events per tenant in five-minute windows using event time. Replay a duplicate to see how raw event counts differ from unique bookings, then evaluate the results for the live dashboard.
 
 ## Configuration and credentials
 

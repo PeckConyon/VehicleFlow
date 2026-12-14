@@ -31,6 +31,8 @@ public class BookingDbContext : DbContext
             entity.Property(m => m.Topic).IsRequired().HasMaxLength(249);
             entity.Property(m => m.MessageKey).IsRequired().HasMaxLength(73);
             entity.Property(m => m.Payload).IsRequired();
+            entity.Property(m => m.AttemptCount).HasDefaultValue(0);
+            entity.Property(m => m.LastError).HasMaxLength(1000);
             entity.ToTable("OutboxMessages", table =>
                 table.HasCheckConstraint("CK_OutboxMessages_PayloadJson", "ISJSON([Payload]) = 1"));
         });

@@ -21,4 +21,14 @@ public class OutboxMessage
     public DateTime OccurredAtUtc { get; set; }
     /// <summary>Null while pending. The publisher will set this after Kafka acknowledges delivery.</summary>
     public DateTime? PublishedAtUtc { get; set; }
+
+    /// <summary>Number of publisher attempts, including the initial send.</summary>
+    public int AttemptCount { get; set; }
+    public DateTime? LastAttemptAtUtc { get; set; }
+
+    /// <summary>Earliest retry time. Null means no delay for an unpublished event.</summary>
+    public DateTime? NextAttemptAtUtc { get; set; }
+
+    /// <summary>Sanitized failure summary. Clear after successful publication.</summary>
+    public string? LastError { get; set; }
 }
