@@ -38,7 +38,7 @@ GET {{VehicleFlow.Booking.Api_HostAddress}}/api/tenants/{{firstTenantId}}/custom
 Accept: application/json
 ###
 # Replace with a customer ID belonging to firstTenantId.
-@customerId = 00000000-0000-0000-0000-000000000000
+@customerId = 25434C31-2A54-4CC2-8492-8FA166C585B3
 
 POST {{VehicleFlow.Booking.Api_HostAddress}}/api/tenants/{{firstTenantId}}/bookings
 Content-Type: application/json

@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VehicleFlow | Inside the Kafka test</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1526;color:#edf5ff;font:16px/1.45 system-ui;margin:auto;padding:22px;max-width:1150px}h1{font-size:28px;margin:4px 0 12px}small,summary{color:#94caff}button,select{background:#203555;color:white;border:1px solid #57708f;padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}button:disabled{opacity:.45}#next{background:#a8efda;color:#082837;font-weight:bold}nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{justify-content:space-between}section,article,details{background:#13243b;padding:14px;border-radius:12px;border:1px solid #354b66}section{margin:12px 0;border-left:5px solid #69dfc0;min-height:118px}h2{font-size:21px;margin:0 0 5px}p{margin:4px 0;color:#c9dbef}.map{display:grid;grid-template-columns:1fr 7% 2.6fr 7% 1fr;align-items:center;text-align:center}.link{color:#6edbc1;font-size:32px}.node{background:#0e1b30;border:2px solid #354b66;border-radius:9px;padding:9px;margin:5px 0;transition:.2s}.on{border-color:#75e2c6;background:#163e46}.bad{border-color:#ff967e;color:#ffbcaa}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}code{color:#abdcff;font-size:14px}strong{color:#9cf2cf}details{margin:12px 0}summary{cursor:pointer}#step{color:#9cf2cf;font-weight:bold}#bytes{font:15px monospace;background:#0b1526;padding:10px;overflow:auto}button:hover,select:hover{border-color:#9cf2cf} @media(max-width:730px){.map{display:block}.link{transform:rotate(90deg)}.grid{grid-template-columns:1fr}body{padding:10px}}
+</style>
+<small>VEHICLEFLOW &nbsp; / &nbsp; 18 &nbsp; / &nbsp; KAFKA INTEGRATION TESTS</small>
+<h1>What happens when the first reply disappears?</h1>
+<nav><select id="mode" aria-label="Scenario"><option>Lost reply · Idempotence ON</option><option>Lost reply · Idempotence OFF</option><option>Two separate sends · ON</option></select>
+<div class="row"><button id="prev">Back</button><span id="step"></span><button id="next">Next →</button><button id="play">Play</button><button id="reset">Restart</button></div></nav>
+<section aria-live="polite"><h2 id="title"></h2><p id="note"></p></section>
+<div class="node" id="fixture" style="text-align:center"><b>xUnit → KafkaFixture</b> &nbsp; One temporary Docker broker per test class · One new topic per test</div>
+<div class="map">
+<article id="client"><b>Booking API<br>KafkaProducer</b><p id="calls"></p><small id="status"></small></article>
+<div id="left" class="link"></div>
+<article><b>AckProxy · inside the test process</b>
+<div id="listen" class="node"><code>listener → Port</code> · <span id="port"></span><p id="accept"></p></div>
+<div id="tasks" class="node"><code>connections</code> · <span id="relays"></span><p>Each RelayAsync task handles one TCP connection</p></div>
+<div id="frame" class="node"><code>ReadFrameAsync</code> · Read one complete request or reply</div>
+<div class="grid"><div id="flag" class="node"><code>dropNext</code><br><strong id="drop"></strong></div><div class="node" id="req"><code>Requests</code><br><strong id="count"></strong></div><div class="node" id="lost"><code>Dropped</code><br><strong id="lostCount"></strong></div></div>
+<div id="stop" class="node"><code>shutdown</code> · <span id="token"></span></div></article>
+<div id="right" class="link"></div>
+<article id="broker"><b>Kafka broker</b><p id="docker"></p><small>Partition 0</small><div id="log"></div></article></div>
+<p><small>Illustration using the test results. Ports are examples. Only producer connections are drawn. The real list also tracks admin and reader connections.</small></p>
+<details open><summary>How does the proxy read bytes from a network stream?</summary>
+<p>TCP delivers a stream of bytes. One read might contain only part of a request. Kafka puts the size first so the receiver knows exactly how much to read.</p>
+<div id="bytes">[00 00 00 20] [00 00] [30 more bytes]<br> 4-byte size     API key + rest of the request</div>
+<p>These bytes are hexadecimal. The first four encode 32. ReadExactlyAsync collects the next 32 bytes, giving 36 bytes in total. In a request, the first two bytes after the size identify the operation. Zero means Produce. The proxy forwards the complete frame including its size.</p>
+<p>The test rejects bodies shorter than four bytes because even a reply needs a four-byte correlation ID. It caps the body at 16,777,216 bytes (16 MiB) to avoid allocating excessive memory for an unexpected length. This upper bound is a test choice. The underscores in 16_777_216 just help humans read the number.</p></details>
+<details><summary>How the tests check the outcome</summary><p>After each scenario, a reader checks the partition offsets, then reads every expected record and verifies the key and payload. Requests counts Produce requests once a response reaches the proxy. Dropped counts responses deliberately withheld. Neither counter includes metadata lookups.</p><p>One call and a lost reply leads to two Produce requests. Idempotence ON leaves one record. OFF leaves two. Two explicit calls with idempotence ON leave two records. No SQL outbox runs in these tests.</p></details>
+<script>
+const el=id=>document.getElementById(id),put=(id,x)=>el(id).textContent=x;
+let i=0,timer,steps;
+function draw(){
+const mode=el('mode').selectedIndex,twice=mode===2,duplicate=mode!==0;
+steps=[
+['The fixture creates the proxy','The constructor starts a TCP listener on loopback. Port zero asks the computer for a free port. Port exposes the chosen number. No producer has connected yet.','fixture listen'],
+['Docker starts an isolated broker','KafkaFixture discovers the host port mapped to Kafka. Kafka advertises the proxy address so clients keep using it. Start runs acceptLoop, which waits for incoming connections.','fixture listen broker'],
+['The test prepares one fresh topic',twice?'Reset(false) clears the counters. The proxy will return both replies.':'Reset(true) clears the counters and sets dropNext to one. Only the next Produce reply will be lost.','flag req lost'],
+['The producer connects','The listener accepts a TCP connection. The accept loop adds a RelayAsync task to connections and keeps listening. The relay opens its own connection to Kafka.','client listen tasks','→','→'],
+['The proxy forwards event E1','ReadFrameAsync collects the complete request. RelayAsync forwards it. Kafka appends E1 at offset 0. The client is still waiting.','client frame broker','→','→'],
+[twice?'The first reply reaches the producer':'The proxy loses one reply',twice?'The relay forwards the acknowledgement. The first call completes.':'Kafka has replied. The proxy counts the request. Interlocked.Exchange changes dropNext from one to zero in one operation. The relay returns before forwarding the reply, closing this connection. The listener stays open.','broker flag req lost tasks',twice?'←':'×','←'],
+[twice?'The application sends E1 again':'The client reconnects and retries',twice?'This is a new PublishAsync call. Kafka sees a new send even though the event ID is unchanged.':'The original PublishAsync call is still waiting. The Kafka client reconnects. A new relay handles the retry. The completed relay task stays in the list until cleanup.','client listen tasks','→','→'],
+[duplicate?'Kafka stores another copy':'Kafka recognizes the retry',twice?'The second call has a new sequence. Kafka appends E1 at offset 1.':duplicate?'With idempotence off, Kafka appends E1 at offset 1.':'The same producer ID, epoch and sequence for this partition identify the retry. Kafka acknowledges it without appending another record.','broker frame','→','→'],
+['The acknowledgement gets through','The relay counts the second response. With dropNext at zero, it writes the reply back to the producer. The waiting call completes.','client req flag','←','←'],
+['The test checks the actual Kafka log','The consumer reads the offsets, keys and values. Expected result: '+(duplicate?'two copies of E1.':'one copy of E1.')+' The counters verify how many requests and lost replies led to this result.','fixture broker req lost'],
+['After all tests, the fixture cleans up','The shutdown source signals cancellation. DisposeAsync awaits acceptLoop, stops the listener and waits for all tracked tasks. The fixture removes the Docker broker. The diagram retains the final counts.','fixture stop listen tasks']];
+let [title,note,active,l='',r='']=steps[i];
+for(const n of document.querySelectorAll('.on,.bad'))n.classList.remove('on','bad');
+for(const id of active.split(' '))el(id).classList.add('on');
+if(i===5&&!twice)el('lost').classList.add('bad');
+put('step',(i+1)+' / '+steps.length);put('title',title);put('note',note);put('left',l);put('right',r);
+put('calls',(i<3?0:twice&&i>=6?2:1)+' application calls');
+put('status',i<3?'Waiting':i>=8?'Confirmed':twice&&i===5?'First call confirmed':'Awaiting reply');
+put('port',i===10?'Closed':'127.0.0.1:51000');put('accept','acceptLoop · '+(i===0?'Placeholder':i===10?'Finished':'Listening'));
+put('relays',i<3?'No producer yet':i===10?'All tasks finished':!twice&&i>=6?'First closed, retry connected':!twice&&i===5?'First connection closed':'One producer task');
+put('drop',!twice&&i>=2&&i<5?'1 · armed':'0 · pass');put('count',i<5?0:i<8?1:2);put('lostCount',!twice&&i>=5?1:0);
+put('token',i===10?'Cancellation requested':'Ready');put('docker',i===0?'Starting':i===10?'Removed':'52100 → 9092');
+put('log',i<4?'Empty':i>=7&&duplicate?'0 → E1 | 1 → E1':'0 → E1');
+el('prev').disabled=i===0;el('next').disabled=i===steps.length-1;if(i===steps.length-1)pause()
+}
+function pause(){clearInterval(timer);timer=null;put('play','Play')}
+function show(n){pause();i=n;draw()}
+el('prev').onclick=()=>show(i-1);el('next').onclick=()=>show(i+1);el('mode').onchange=el('reset').onclick=()=>show(0);
+el('play').onclick=()=>{if(timer)return pause();if(i===steps.length-1)show(0);put('play','Pause');timer=setInterval(()=>{i++;draw()},7000)};draw()
+</script></html>

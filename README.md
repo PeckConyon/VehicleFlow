@@ -39,6 +39,7 @@ VehicleFlow/
 |   |-- Migrations/
 |   |-- VehicleFlow.Booking.Api.http   # Manual endpoint examples
 |   `-- Program.cs
+|-- VehicleFlow.Kafka.IntegrationTests/ # Isolated producer retry tests
 |-- VehicleFlow.Web/                  # React + TypeScript placeholder
 |   `-- .gitkeep
 |-- .gitignore
@@ -60,7 +61,7 @@ Git does not track empty directories; `.gitkeep` preserves the frontend folder u
 | Kafka client | Confluent.Kafka |
 | Live UI updates | ASP.NET Core SignalR (planned, after polling) |
 | Stream analytics | Evaluate Streamiz.Kafka.Net (not selected or installed) |
-| Automated testing | xUnit, infrastructure integration tests, and Playwright (planned) |
+| Automated testing | xUnit Kafka integration tests and planned Playwright tests |
 
 The Confluent client can communicate with Apache Kafka; a Confluent Cloud account is not part of this design. Streamiz is a community .NET implementation inspired by Kafka Streams. Apache's Kafka Streams library runs on the JVM. Analytics dependencies will be evaluated separately.
 
@@ -85,6 +86,8 @@ These editable Mermaid diagrams follow a booking from API startup to the planned
 14. [Changing the partition count](docs/diagrams/14-expansion.md)
 15. [Controlled partition expansion](docs/diagrams/15-cutover.md)
 16. [Handling out-of-order events](docs/diagrams/16-versions.md)
+17. [Producer idempotence and a lost acknowledgement](docs/diagrams/17-idempotence.md)
+18. [Inside the Kafka integration test](docs/diagrams/18-ack-proxy.md) - interactive proxy walkthrough
 
 ## Intended architecture
 
@@ -265,6 +268,24 @@ Use `VehicleFlow.Booking.Api.http` to list tenants, select a tenant ID, create a
 
 Inspect `OutboxMessages` in SSMS. A pending row has a null `PublishedAtUtc`. The worker may have already set this timestamp by the time you look. Match the event ID with the JSON in KafkIO on `127.0.0.1:9092`.
 
+## Kafka producer integration tests
+
+With Docker running in Linux container mode and the .NET 11 SDK installed, run this from the repository root.
+
+```powershell
+dotnet test VehicleFlow.Kafka.IntegrationTests --logger "console;verbosity=detailed"
+```
+
+In Visual Studio, open **Test Explorer** and run [ProducerIdempotenceTests](VehicleFlow.Kafka.IntegrationTests/ProducerIdempotenceTests.cs). The first run may pull `apache/kafka:4.1.2`. The fixture starts a disposable broker on a random loopback port and removes it after the tests. Each case gets a unique single-partition topic. No Compose services, API host, SQL database or secrets are required.
+
+| Scenario | Application calls | Produce requests | Records read back |
+|---|---:|---:|---:|
+| Drop first ACK, idempotence off | 1 | 2 | 2 |
+| Drop first ACK, idempotence on | 1 | 2 | 1 |
+| Two explicit sends, idempotence on | 2 | 2 | 2 |
+
+The [test proxy](VehicleFlow.Kafka.IntegrationTests/AckProxy.cs) closes the connection after receiving the first Produce response and before forwarding it. Disconnect logs during those cases are expected. The tests use the Booking API's KafkaProducer with test-specific options and check the offsets, keys and payloads in Kafka. The third test simulates an application resend. It does not exercise SQL recovery or a real worker crash. See [diagram 17](docs/diagrams/17-idempotence.md).
+
 ## Verification status
 
 Build checks have passed. An isolated SQL Server integration check applied the migrations, verified that booking creation saved both the booking and pending event, checked event metadata/payload, and forced an invalid outbox payload to confirm that neither new record persisted after failure. The temporary verification database was removed.
@@ -279,7 +300,7 @@ Manual checks confirmed delivery of a BookingCreated event and recovery after a 
 4. Implement Dispatch, Notifications, and Billing with separate databases, inbox deduplication, and independent consumer groups.
 5. Build the React frontend with API polling, pending/error states, and tenant identity derived from login.
 6. Verify duplicates, outages, rebalances, consumer scaling, dead letters, and controlled service-specific replay.
-7. Add automated tests, CI, diagnostics, and operations documentation.
+7. Expand automated tests, CI, diagnostics, and operations documentation.
 8. Extend the dashboard with SignalR and evaluate windowed stream analytics.
 9. Add a separate multi-broker KRaft configuration with replication and failover experiments.
 

@@ -6,4 +6,5 @@
   <File Path="README.md" />
   </Folder>
   <Project Path="VehicleFlow.Booking.Api/VehicleFlow.Booking.Api.csproj" />
+ <Project Path="VehicleFlow.Kafka.IntegrationTests/VehicleFlow.Kafka.IntegrationTests.csproj" />
 </Solution>

@@ -15,4 +15,4 @@ flowchart TD
 
 **Reading note** — This planned consumer assumes every booking version is available to the group. Track buffered and applied events separately. If version 3 arrives before 2, retain it and apply it after 2. Alert on persistent gaps. Commit offsets only through contiguous durably handled records per partition.
 
-[All diagrams](../../README.md#diagram-guide) · [Previous](15-cutover.md)
+[All diagrams](../../README.md#diagram-guide) · [Previous](15-cutover.md) · [Next](17-idempotence.md)
