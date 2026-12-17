@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1130" width="100%"><title>Dispatch SQL and the automatic commit timer</title><rect width="1500" height="1130" fill="#f3f6fa"/><g font-family="Segoe UI,Arial,sans-serif" fill="#18344a">
+<text x="48" y="47" font-size="18" fill="#264d92" font-weight="700">VEHICLEFLOW    /    21     •     DISPATCH     /     TIMING EXAMPLE</text>
+<text x="48" y="105" font-size="42" fill="#142f46" font-weight="700">What can the timer save while SQL is busy?</text>
+<text x="48" y="149" font-size="22" fill="#18344a" font-weight="400">First read in partition 0. The group has no saved offset. The worker still calls Commit(result) after SQL succeeds.</text>
+<rect x="48" y="177" width="485" height="55" rx="14" fill="#264d92"/>
+<text x="68" y="213" font-size="23" fill="white" font-weight="600">EnableAutoOffsetStore = false</text>
+<rect x="553" y="177" width="485" height="55" rx="14" fill="#613791"/>
+<text x="573" y="213" font-size="23" fill="white" font-weight="600">EnableAutoCommit = true</text>
+<text x="1060" y="212" font-size="21" fill="#18344a" font-weight="400">Example timer interval  ·  5 seconds</text>
+<text x="48" y="291" font-size="23" fill="#264d92" font-weight="700">Time</text>
+<text x="201" y="291" font-size="23" fill="#264d92" font-weight="700">Dispatch worker + SQL</text>
+<text x="690" y="291" font-size="23" fill="#264d92" font-weight="700">Offset store in RAM</text>
+<text x="1000" y="291" font-size="23" fill="#264d92" font-weight="700">Automatic commit timer</text>
+<rect x="45" y="310" width="1410" height="99" rx="14" fill="white"/>
+<text x="65" y="367" font-size="24" fill="#264d92" font-weight="700">0 sec</text>
+<text x="201" y="349" font-size="22" fill="#18344a" font-weight="400">Consume returns E1 at offset 0.</text>
+<text x="201" y="383" font-size="21" fill="#18344a" font-weight="400">SQL starts saving B1 and inbox E1.</text>
+<text x="690" y="350" font-size="23" fill="#613791" font-weight="700">Empty</text>
+<text x="690" y="383" font-size="20" fill="#18344a" font-weight="400">Auto store is off.</text>
+<text x="1000" y="349" font-size="22" fill="#613791" font-weight="600">No timer tick yet.</text>
+<text x="1000" y="383" font-size="21" fill="#18344a" font-weight="400">Next read position is 1.</text>
+<rect x="45" y="424" width="1410" height="99" rx="14" fill="white"/>
+<text x="65" y="481" font-size="24" fill="#264d92" font-weight="700">5 sec</text>
+<text x="201" y="463" font-size="22" fill="#18344a" font-weight="400">SQL is still working.</text>
+<text x="201" y="497" font-size="21" fill="#18344a" font-weight="400">Neither insert has committed.</text>
+<text x="690" y="464" font-size="23" fill="#613791" font-weight="700">Empty</text>
+<text x="690" y="497" font-size="20" fill="#18344a" font-weight="400">SQL does not fill it.</text>
+<text x="1000" y="463" font-size="22" fill="#613791" font-weight="600">Timer finds no new offset.</text>
+<text x="1000" y="497" font-size="21" fill="#18344a" font-weight="400">Kafka bookmark unchanged.</text>
+<rect x="45" y="538" width="1410" height="99" rx="14" fill="white"/>
+<text x="65" y="595" font-size="24" fill="#264d92" font-weight="700">10 sec</text>
+<text x="201" y="577" font-size="22" fill="#18344a" font-weight="400">SQL might still be working.</text>
+<text x="201" y="611" font-size="21" fill="#18344a" font-weight="400">Or it may just have finished.</text>
+<text x="690" y="578" font-size="23" fill="#613791" font-weight="700">Empty</text>
+<text x="690" y="611" font-size="20" fill="#18344a" font-weight="400">SQL does not fill it.</text>
+<text x="1000" y="577" font-size="22" fill="#613791" font-weight="600">Timer still has no new offset.</text>
+<text x="1000" y="611" font-size="21" fill="#18344a" font-weight="400">Kafka bookmark unchanged.</text>
+<text x="48" y="694" font-size="29" fill="#006758" font-weight="700">What happens next depends on SQL</text>
+<rect x="46" y="725" width="457" height="203" rx="14" fill="#e4ebf4"/>
+<text x="69" y="769" font-size="26" fill="#006758" font-weight="700">↓   Still busy</text>
+<text x="69" y="815" font-size="21" fill="#18344a" font-weight="400">The worker keeps waiting.</text>
+<text x="69" y="851" font-size="21" fill="#18344a" font-weight="400">Later ticks have no new offset</text>
+<text x="69" y="887" font-size="21" fill="#18344a" font-weight="400">from E1. Wait for SQL to finish.</text>
+<rect x="521" y="725" width="457" height="203" rx="14" fill="#d5f4e9"/>
+<text x="544" y="769" font-size="26" fill="#006758" font-weight="700">↓   SQL succeeds</text>
+<text x="544" y="815" font-size="21" fill="#18344a" font-weight="400">Both rows are saved. The worker</text>
+<text x="544" y="851" font-size="21" fill="#18344a" font-weight="400">calls consumer.Commit(result).</text>
+<text x="544" y="887" font-size="21" fill="#18344a" font-weight="400">On success, Kafka remembers 1.</text>
+<rect x="996" y="725" width="457" height="203" rx="14" fill="#e4ebf4"/>
+<text x="1019" y="769" font-size="26" fill="#006758" font-weight="700">↓   SQL rolls back</text>
+<text x="1019" y="815" font-size="21" fill="#18344a" font-weight="400">Neither row is saved. Do not</text>
+<text x="1019" y="851" font-size="21" fill="#18344a" font-weight="400">commit E1 or advance past it.</text>
+<text x="1019" y="887" font-size="21" fill="#18344a" font-weight="400">Retry E1 or restart from offset 0.</text>
+<text x="48" y="980" font-size="24" fill="#264d92" font-weight="700">The timer and SQL run independently.</text>
+<text x="48" y="1020" font-size="22" fill="#18344a" font-weight="400">The 5 and 10 second ticks are examples. The timer can tick earlier or later relative to the read.</text>
+<text x="48" y="1056" font-size="21" fill="#18344a" font-weight="400">At 10 seconds we show the moment before any explicit Kafka commit. SQL success alone does not move the bookmark.</text>
+<text x="48" y="1092" font-size="21" fill="#18344a" font-weight="400">If Dispatch crashes after SQL succeeds but before Kafka saves 1, the inbox protects against duplicate work on replay.</text></g></svg>

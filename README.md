@@ -21,7 +21,11 @@ This monorepo is designed for reliable booking workflows, live dashboards, strea
 
 Apply the checked-in migrations to enable these tables in a local database. Existing bookings are not backfilled with creation events.
 
-**Not implemented yet:** authentication, tenant-membership authorization, driver/vehicle management, booking transitions, command idempotency, consumer services/inboxes, frontend, SignalR, and analytics. The frontend folder is a placeholder. The current tenant route parameter selects data; it is not proof that the caller is authorized to access that tenant.
+**Dispatch consumer** handles BookingCreated v1. One EF Core save writes DispatchBookings and InboxMessages atomically. The primary key (ConsumerName, TenantId, EventId) prevents duplicate processing. The worker commits the next Kafka offset after SQL succeeds or a replay matches the inbox. Unsupported messages and failed writes remain uncommitted. The worker rejoins after five seconds, so a persistent failure can stall the worker until corrected.
+
+For a fresh environment, provision a separate VehicleFlowDispatch database. Configure ConnectionStrings:DefaultConnection in Dispatch user secrets. Apply InitialDispatch with an account authorized to migrate that database (Update-Database -Project VehicleFlow.Dispatch.Api -StartupProject VehicleFlow.Dispatch.Api). The runtime login only needs SELECT and INSERT on both tables. Run Dispatch in Development with SQL and Kafka running.
+
+**Not implemented yet:** authentication, tenant-membership authorization, driver/vehicle management, booking transitions, command idempotency, Dispatch read API, other consumers, frontend, SignalR, and analytics. The frontend folder is a placeholder. The current tenant route parameter selects data; it is not proof that the caller is authorized to access that tenant.
 
 ## Repository layout
 
@@ -88,6 +92,10 @@ These editable Mermaid diagrams follow a booking from API startup to the planned
 16. [Handling out-of-order events](docs/diagrams/16-versions.md)
 17. [Producer idempotence and a lost acknowledgement](docs/diagrams/17-idempotence.md)
 18. [Inside the Kafka integration test](docs/diagrams/18-ack-proxy.md) - interactive proxy walkthrough
+19. [Consumer offsets and restart behavior](docs/diagrams/19-consumer-offsets.md)
+20. [From booking to Dispatch offset commit](docs/diagrams/20-dispatch-commit.svg)
+21. [Dispatch SQL and the automatic commit timer](docs/diagrams/21-dispatch-timer.svg)
+22. [Consumer memory for one and three partitions](docs/diagrams/22-consumer-memory.svg)
 
 ## Intended architecture
 
@@ -107,16 +115,16 @@ flowchart TD
     OUTBOX --> PUB["Outbox publisher - SQL session lock"]
     PUB --> K["Apache Kafka - one broker"]
 
-    K -.-> DC["Dispatch consumer group - planned"]
+    K --> DC["Dispatch consumer group"]
     K -.-> NC["Notification consumer group - planned"]
     K -.-> BC["Billing consumer group - planned"]
 
-    subgraph DISPATCHDB["Dispatch database - one atomic transaction (planned)"]
+    subgraph DISPATCHDB["Dispatch database - one atomic transaction"]
         DI[(Inbox)]
         DD[(Dispatch projection)]
     end
-    DC -.-> DI
-    DC -.-> DD
+    DC --> DI
+    DC --> DD
 
     subgraph NOTIFYDB["Notification database - one atomic transaction (planned)"]
         NI[(Inbox)]
@@ -146,7 +154,7 @@ flowchart TD
 
 The outbox protects the producer's intent to publish: either the booking and event both commit, or neither does. The publisher reads pending rows, sends their stored payloads, and marks them published only after Kafka acknowledges delivery.
 
-The transactional inbox protects each consumer from duplicate effects. A consumer will save its inbox record and business change in one local transaction, then commit the Kafka offset. If Kafka redelivers an already-processed event after a crash, its stable event ID allows the consumer to skip the duplicate. Inboxes are planned; no inbox table exists in the Booking API today.
+The transactional inbox protects each consumer from duplicate effects. A consumer will save its inbox record and business change in one local transaction, then commit the Kafka offset. If Kafka redelivers an already-processed event after a crash, its stable event ID allows the consumer to skip the duplicate. Dispatch implements this pattern. Billing and Notifications are planned.
 
 Each consumer service owns a separate database and consumer group. Instances within a group share work through partition assignment and share that service's database. Independent groups each receive the event stream. The frontend will use authenticated APIs, never direct database or Kafka access.
 
@@ -173,6 +181,8 @@ The database health endpoint currently returns HTTP 200 even when its JSON statu
 See [Reading a VehicleFlow booking event](docs/booking-event-fields.md) for examples of versions, tracing IDs and retries.
 
 `OutboxMessages` stores a sequence, stable event ID, tenant/booking IDs, aggregate version, event type and schema version, topic, key, JSON payload, occurrence time, and nullable publication time. A null `PublishedAtUtc` means pending. Unique constraints protect event identity and the booking's event version.
+
+Booking and Dispatch reference [VehicleFlow.Contracts](VehicleFlow.Contracts/Events/Bookings) for the JSON envelope, booking event data and event type names. Each API owns its database entities and request models.
 
 The serialized `BookingEventEnvelope<BookingCreatedData>` contains:
 
@@ -297,7 +307,7 @@ Manual checks confirmed delivery of a BookingCreated event and recovery after a 
 1. Finish the Booking service foundation: authentication, trusted tenant membership, role-based access, and command idempotency.
 2. Add driver/vehicle management, assignment, start/complete/cancel transitions, and database-backed scheduling conflict protection.
 3. Compare the current single-publisher session lock with parallel leases and test recovery.
-4. Implement Dispatch, Notifications, and Billing with separate databases, inbox deduplication, and independent consumer groups.
+4. Extend Dispatch beyond BookingCreated and implement Notifications, and Billing with separate databases, inbox deduplication, and independent consumer groups.
 5. Build the React frontend with API polling, pending/error states, and tenant identity derived from login.
 6. Verify duplicates, outages, rebalances, consumer scaling, dead letters, and controlled service-specific replay.
 7. Expand automated tests, CI, diagnostics, and operations documentation.

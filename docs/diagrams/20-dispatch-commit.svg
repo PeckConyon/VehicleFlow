@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2330 1630" width="100%" role="img" aria-labelledby="title"><title id="title">VehicleFlow 20. Booking event through the Dispatch background worker and its two commits</title>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#47637b"/></marker></defs><g font-family="Segoe UI,Arial,sans-serif" fill="#122840">
+<rect x="0" y="0" width="2330" height="1630" rx="16" fill="#f5f8fb" stroke="none" stroke-width="2"/>
+<text x="48" y="49" font-size="18" font-weight="700" fill="#2155a5">VEHICLEFLOW    /    20                                         BOOKING B1     •     EVENT E1</text>
+<text x="48" y="108" font-size="46" font-weight="700" fill="#122840">One booking, two Dispatch commits</text>
+<text x="48" y="150" font-size="24" font-weight="400" fill="#465d73">Follow the booking from left to right. Dispatch saves the work in SQL first, then tells Kafka where to resume.</text>
+<rect x="1810" y="190" width="480" height="1140" rx="16" fill="white" stroke="#dbe3eb" stroke-width="2"/>
+<rect x="1810" y="190" width="480" height="102" rx="16" fill="#173952"/>
+<text x="1834" y="233" font-size="29" fill="white" font-weight="700">Consumer settings</text>
+<text x="1834" y="269" font-size="20" fill="white">How Dispatch tracks progress</text><rect x="1830" y="316" width="440" height="235" rx="14" fill="#eff5fa"/><text x="1848" y="348" font-size="19" fill="#465d73">Before reading a partition</text><text x="1848" y="384" font-size="22" font-weight="700" fill="#173952">AutoOffsetReset = Earliest</text><text x="1848" y="419" font-size="20">Resume at the group’s committed</text><text x="1848" y="444" font-size="20">offset if it is valid. Otherwise start</text><text x="1848" y="469" font-size="20">at the earliest retained record.</text><text x="1848" y="494" font-size="20"></text><text x="1848" y="519" font-size="20">Here the first available offset is 0.</text><rect x="1830" y="575" width="440" height="240" rx="14" fill="#eff5fa"/><text x="1848" y="607" font-size="19" fill="#465d73">Step 4   ·   In memory</text><text x="1848" y="643" font-size="22" font-weight="700" fill="#173952">EnableAutoOffsetStore = false</text><text x="1848" y="678" font-size="20">Reading E1 advances the local read</text><text x="1848" y="703" font-size="20">position to 1. The client does not</text><text x="1848" y="728" font-size="20">automatically mark 1 in memory</text><text x="1848" y="753" font-size="20">as ready to commit.</text><text x="1848" y="778" font-size="20"></text><text x="1848" y="803" font-size="20">Commit(result) uses E1 directly.</text><rect x="1830" y="1060" width="440" height="248" rx="14" fill="#eff5fa"/><text x="1848" y="1092" font-size="19" fill="#465d73">Step 6   ·   In Kafka</text><text x="1848" y="1128" font-size="22" font-weight="700" fill="#173952">EnableAutoCommit = false</text><text x="1848" y="1163" font-size="20">The client has no timer committing</text><text x="1848" y="1188" font-size="20">offsets to Kafka in the background.</text><text x="1848" y="1213" font-size="20"></text><text x="1848" y="1238" font-size="20">After SQL succeeds, the worker calls</text><text x="1848" y="1263" font-size="20">Commit(result) to save offset 1 for</text><text x="1848" y="1288" font-size="20">this group and partition.</text><text x="1848" y="875" font-size="21" fill="#086753" font-weight="700">Step 5   ·   SQL succeeds</text><text x="1848" y="917" font-size="20">Dispatch has saved E1 in its inbox.</text><text x="1848" y="950" font-size="20">Kafka still has the previous group</text><text x="1848" y="980" font-size="20">offset until step 6 succeeds.</text><rect x="48" y="190" width="455" height="1140" rx="16" fill="white" stroke="#dbe3eb" stroke-width="2"/>
+<rect x="48" y="190" width="455" height="102" rx="16" fill="#2155a5" stroke="none" stroke-width="2"/>
+<text x="72" y="233" font-size="29" font-weight="700" fill="white">Booking API</text>
+<text x="72" y="269" font-size="20" font-weight="400" fill="white">Implemented</text>
+<rect x="592" y="190" width="490" height="1140" rx="16" fill="white" stroke="#dbe3eb" stroke-width="2"/>
+<rect x="592" y="190" width="490" height="102" rx="16" fill="#6842a2" stroke="none" stroke-width="2"/>
+<text x="616" y="233" font-size="29" font-weight="700" fill="white">Kafka cluster</text>
+<text x="616" y="269" font-size="20" font-weight="400" fill="white">Broker 1   ·   KRaft controller</text>
+<rect x="1170" y="190" width="582" height="1140" rx="16" fill="white" stroke="#dbe3eb" stroke-width="2"/>
+<rect x="1170" y="190" width="582" height="102" rx="16" fill="#086753" stroke="none" stroke-width="2"/>
+<text x="1194" y="233" font-size="29" font-weight="700" fill="white">Dispatch API</text>
+<text x="1194" y="269" font-size="20" font-weight="400" fill="white">Planned consumer and database</text>
+<rect x="70" y="320" width="411" height="380" rx="16" fill="#edf4ff" stroke="none" stroke-width="2"/>
+<text x="90" y="360" font-size="23" font-weight="700" fill="#2155a5">1   Booking SQL transaction</text>
+<rect x="86" y="385" width="379" height="98" rx="10" fill="white" stroke="#2155a5"/><text x="102" y="416" font-size="21" font-weight="700" fill="#2155a5">INSERT  ·  Bookings</text><text x="102" y="449" font-size="19">T1   ·   Booking B1</text>
+<rect x="86" y="502" width="379" height="98" rx="10" fill="white" stroke="#2155a5"/><text x="102" y="533" font-size="21" font-weight="700" fill="#2155a5">INSERT  ·  OutboxMessages</text><text x="102" y="566" font-size="19">E1   ·   BookingCreated for B1</text>
+<text x="90" y="640" fill="#2155a5" font-size="20" font-weight="600">Both inserts commit or roll back.</text><text x="90" y="675" font-size="19">await db.SaveChangesAsync(token)</text>
+<g transform="translate(0 200)"><path d="M275 500V550" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<rect x="70" y="555" width="411" height="232" rx="16" fill="#edf4ff" stroke="none" stroke-width="2"/>
+<text x="90" y="595" font-size="23" font-weight="700" fill="#2155a5">2   OutboxPublisherWorker</text>
+<text x="90" y="636" font-size="20" font-weight="400" fill="#465d73">The background service calls</text>
+<text x="90" y="670" font-size="20" font-weight="400" fill="#465d73">OutboxPublisher to read E1.</text>
+<text x="90" y="704" font-size="20" font-weight="400" fill="#465d73">The Kafka producer sends it with</text>
+<text x="90" y="738" font-size="20" font-weight="400" fill="#465d73">ProduceAsync(topic, message, token)</text>
+<path d="M275 787V846" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<rect x="70" y="850" width="411" height="247" rx="16" fill="#edf4ff" stroke="none" stroke-width="2"/>
+<text x="90" y="890" font-size="23" font-weight="700" fill="#2155a5">After Kafka acknowledges E1</text>
+<text x="90" y="931" font-size="20" font-weight="400" fill="#465d73">The publisher sets PublishedAtUtc</text>
+<text x="90" y="965" font-size="20" font-weight="400" fill="#465d73">on the outbox row in SQL Server.</text>
+<text x="90" y="999" font-size="20" font-weight="400" fill="#465d73"></text>
+<text x="90" y="1033" font-size="20" font-weight="400" fill="#465d73">Dispatch can be offline. Kafka</text>
+<text x="90" y="1067" font-size="20" font-weight="400" fill="#465d73">keeps E1 available for later.</text>
+</g><text x="616" y="343" font-size="25" font-weight="700" fill="#6842a2">3   Booking topic</text>
+<text x="616" y="385" font-size="23" font-weight="400" fill="#465d73">vehicleflow.booking-events.v1</text>
+<rect x="615" y="422" width="444" height="137" rx="16" fill="#f4effd" stroke="none" stroke-width="2"/>
+<text x="635" y="462" font-size="23" font-weight="700" fill="#6842a2">Partition 0    /    Offset 0</text>
+<text x="635" y="503" font-size="20" font-weight="400" fill="#465d73">BookingCreated   ·   E1 for B1</text>
+<text x="635" y="537" font-size="20" font-weight="400" fill="#465d73">Key   T1:B1</text>
+<rect x="615" y="581" width="444" height="60" rx="16" fill="#f5f6fa" stroke="none" stroke-width="2"/>
+<text x="635" y="619" font-size="20" font-weight="400" fill="#465d73">Partition 1    /    Independent offsets</text>
+<rect x="615" y="656" width="444" height="60" rx="16" fill="#f5f6fa" stroke="none" stroke-width="2"/>
+<text x="635" y="694" font-size="20" font-weight="400" fill="#465d73">Partition 2    /    Independent offsets</text>
+<g transform="translate(0 200)"><text x="616" y="781" font-size="21" font-weight="700" fill="#6842a2">Internal Kafka topic</text>
+<rect x="615" y="806" width="444" height="291" rx="16" fill="#f4effd" stroke="none" stroke-width="2"/>
+<text x="635" y="846" font-size="23" font-weight="700" fill="#6842a2">__consumer_offsets</text>
+<text x="635" y="887" font-size="20" font-weight="400" fill="#465d73">Group   vehicleflow-dispatch-v1</text>
+<text x="635" y="921" font-size="20" font-weight="400" fill="#465d73">Topic    vehicleflow.booking-events.v1</text>
+<text x="635" y="955" font-size="20" font-weight="400" fill="#465d73">Partition   0</text>
+<text x="635" y="1020" font-size="30" font-weight="700" fill="#6842a2">Next offset = 1</text>
+<text x="635" y="1064" font-size="20" font-weight="400" fill="#465d73">E1 stays at offset 0.</text>
+</g><rect x="1192" y="316" width="536" height="120" rx="16" fill="#086753" stroke="none" stroke-width="2"/>
+<text x="1212" y="346" font-size="17" font-weight="700" fill="white">DISPATCH BACKGROUND SERVICE</text>
+<text x="1212" y="384" font-size="26" font-weight="700" fill="white">BookingEventsConsumerWorker</text>
+<text x="1212" y="416" font-size="20" font-weight="400" fill="white">ExecuteAsync(stoppingToken)</text>
+<text x="1194" y="471" font-size="20" font-weight="400" fill="#465d73">Group   vehicleflow-dispatch-v1</text>
+<text x="1194" y="501" font-size="20" font-weight="400" fill="#465d73">One consumer reads partitions 0, 1 and 2.</text>
+<rect x="1192" y="526" width="483" height="124" rx="16" fill="#e8f7f3" stroke="none" stroke-width="2"/>
+<text x="1212" y="566" font-size="23" font-weight="700" fill="#086753">4   Read one event</text>
+<text x="1212" y="607" font-size="20" font-weight="400" fill="#465d73">result = consumer.Consume(stoppingToken)</text>
+<text x="1212" y="641" font-size="20" font-weight="400" fill="#465d73">Read E1 from result.Message.Value.</text>
+<path d="M1434 650V683" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<rect x="1192" y="688" width="483" height="502" rx="16" fill="#e8f7f3" stroke="none" stroke-width="2"/>
+<text x="1212" y="728" font-size="23" font-weight="700" fill="#086753">5   Dispatch SQL transaction</text>
+<rect x="1206" y="748" width="455" height="86" rx="10" fill="white" stroke="#086753"/><text x="1222" y="779" font-size="21" font-weight="700" fill="#086753">INSERT  ·  DispatchBookings</text><text x="1222" y="812" font-size="19">T1   ·   Booking B1 ready for dispatch</text>
+<rect x="1206" y="850" width="455" height="250" rx="10" fill="white" stroke="#086753"/><text x="1222" y="881" font-size="21" font-weight="700" fill="#086753">INSERT  ·  Inbox</text><g transform="translate(0 124)"><rect x="1216" y="770" width="435" height="111" rx="10" fill="#fff2bc" stroke="#bb8017"/>
+<g fill="#744600" font-size="18" font-weight="600"><text x="1226" y="793">  Composite unique key (3 columns)</text>
+<text x="1226" y="820">ConsumerName</text><text x="1480" y="820">Dispatch</text>
+<text x="1226" y="844">TenantId</text><text x="1480" y="844">T1</text>
+<text x="1226" y="868">EventId</text><text x="1480" y="868">E1</text></g>
+<text x="1226" y="904" font-size="18" font-weight="400" fill="#465d73">Disposition</text>
+<text x="1480" y="904" font-size="18" font-weight="600" fill="#086753">Applied</text>
+<text x="1226" y="926" font-size="18" font-weight="400" fill="#465d73">ProcessedAtUtc</text>
+<text x="1480" y="926" font-size="18" font-weight="600" fill="#086753">10:30 UTC</text>
+<text x="1226" y="948" font-size="18" font-weight="400" fill="#465d73">Partition   /   Offset</text>
+<text x="1480" y="948" font-size="18" font-weight="600" fill="#086753">0   /   0</text>
+</g><text x="1212" y="1138" fill="#086753" font-size="20" font-weight="600">Both inserts commit or roll back.</text><g transform="translate(0 200)"><text x="1212" y="978" font-size="19" font-weight="600" fill="#086753">await db.SaveChangesAsync(token)</text>
+<path d="M1434 990V1015" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<rect x="1192" y="1020" width="483" height="90" rx="16" fill="#086753" stroke="none" stroke-width="2"/>
+<text x="1212" y="1056" font-size="23" font-weight="700" fill="white">6   consumer.Commit(result)</text>
+<text x="1212" y="1088" font-size="20" font-weight="400" fill="white">After SQL succeeds, commit offset 0 + 1.</text>
+<path d="M1675 1065H1710V385H1680" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<text x="1699" y="930" font-size="18" font-weight="400" fill="#465d73"></text><text transform="translate(1717 886) rotate(-90)" font-size="18" fill="#086753" stroke="white" stroke-width="10" paint-order="stroke">Next message</text>
+<path d="M481 711H547V290H610" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<path d="M1059 290H1126V384H1187" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<path d="M1192 1065H1126V1010H1064" stroke="#47637b" stroke-width="3" fill="none" marker-end="url(#a)"/>
+<rect x="48" y="1160" width="2242" height="154" rx="16" fill="white" stroke="#dbe3eb" stroke-width="2"/>
+<text x="74" y="1201" font-size="24" font-weight="700" fill="#086753">Inside result    /    ConsumeResult&lt;string, string&gt;</text>
+<text x="74" y="1246" font-size="21" font-weight="400" fill="#465d73">Topic   vehicleflow.booking-events.v1     •     Partition   0     •     Offset   0</text>
+<text x="74" y="1284" font-size="20" font-weight="400" fill="#465d73">Commit uses this position and the configured group ID.</text>
+<text x="1212" y="1246" font-size="21" font-weight="400" fill="#465d73">Message.Key   T1:B1     •     Message.Value   JSON for E1</text>
+<text x="1212" y="1284" font-size="20" font-weight="400" fill="#465d73">Message.Timestamp and Message.Headers are also available.</text>
+<text x="50" y="1362" font-size="23" font-weight="700" fill="#2155a5">What if Dispatch crashes between steps 5 and 6?</text>
+<text x="50" y="1400" font-size="21" font-weight="400" fill="#465d73">Kafka may replay E1. The unique inbox key (ConsumerName, TenantId, EventId) prevents a second business update.</text></g></g></svg>

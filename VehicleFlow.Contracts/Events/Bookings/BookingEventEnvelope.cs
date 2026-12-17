@@ -1,4 +1,4 @@
-namespace VehicleFlow.Booking.Api.Events;
+namespace VehicleFlow.Contracts.Events.Bookings;
 
 /// <summary>Describes one booking change and carries its business data.</summary>
 /// <typeparam name="T">The data shape for this event, such as BookingCreatedData.</typeparam>
@@ -23,13 +23,3 @@ public record BookingEventEnvelope<T>(
     string CorrelationId,
     string CausationId,
     T Data);
-
-public record BookingCreatedData(
-    Guid CustomerId,
-    string PickupDescription,
-    string DropOffDescription,
-    DateTime PlannedStartUtc,
-    DateTime PlannedEndUtc,
-    decimal AgreedFare,
-    string Currency,
-    Guid[] NotificationRecipientUserIds);

@@ -1,0 +1,6 @@
+@VehicleFlow.Dispatch.Api_HostAddress = http://localhost:5140
+
+GET {{VehicleFlow.Dispatch.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###

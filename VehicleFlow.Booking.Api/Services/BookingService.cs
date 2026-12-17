@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VehicleFlow.Booking.Api.Data;
 using VehicleFlow.Booking.Api.Dtos;
 using VehicleFlow.Booking.Api.Entities;
-using VehicleFlow.Booking.Api.Events;
+using VehicleFlow.Contracts.Events.Bookings;
 using BookingEntity = VehicleFlow.Booking.Api.Entities.Booking;
 
 namespace VehicleFlow.Booking.Api.Services;
@@ -90,7 +90,7 @@ public class BookingService(BookingDbContext dbContext) : IBookingService
             // Unique identity of this event. Reuse it on publishing retries to detect duplicates.
             EventId: eventId,
             // What happened; consumers use this to choose the appropriate event handler.
-            EventType: "BookingCreated",
+            EventType: BookingEventTypes.BookingCreated,
             // Version of the message format, not the booking. Changes when the contract evolves.
             SchemaVersion: 1,
             // When this business event occurred, not when Kafka eventually receives it.

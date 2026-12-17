@@ -5,6 +5,8 @@
     <File Path="compose.yaml" />
   <File Path="README.md" />
   </Folder>
-  <Project Path="VehicleFlow.Booking.Api/VehicleFlow.Booking.Api.csproj" />
+ <Project Path="VehicleFlow.Booking.Api/VehicleFlow.Booking.Api.csproj" />
+ <Project Path="VehicleFlow.Contracts/VehicleFlow.Contracts.csproj" />
+ <Project Path="VehicleFlow.Dispatch.Api/VehicleFlow.Dispatch.Api.csproj" Id="31f34fa4-f9d4-4e08-9cbc-1154e0feaed1" />
  <Project Path="VehicleFlow.Kafka.IntegrationTests/VehicleFlow.Kafka.IntegrationTests.csproj" />
 </Solution>

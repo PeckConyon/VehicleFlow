@@ -21,4 +21,7 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../VehicleFlow.Contracts/VehicleFlow.Contracts.csproj" />
+  </ItemGroup>
 </Project>
