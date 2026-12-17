@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000" width="100%" role="img" aria-labelledby="title"><title id="title">VehicleFlow planned Aspire setup with separate Booking and Dispatch databases on one SQL Server</title><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0L7 3.5L0 7Z" fill="#49647a"/></marker></defs><g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+<rect x="0" y="0" width="1500" height="1000" rx="16" fill="#f4f7fb" stroke="none" stroke-width="2"/>
+<text x="750" y="43" fill="#2257a3" font-size="19" font-weight="700">VEHICLEFLOW   /   23      •      ASPIRE PHASE 1      /      PLANNED</text>
+<text x="750" y="98" fill="#17344e" font-size="42" font-weight="700">One SQL Server, two service databases</text>
+<rect x="50" y="135" width="219" height="70" rx="16" fill="#17344e" stroke="none" stroke-width="2"/>
+<text x="159.5" y="178" fill="white" font-size="23" font-weight="600">Visual Studio · F5</text>
+<rect x="320" y="135" width="349" height="70" rx="16" fill="#17344e" stroke="none" stroke-width="2"/>
+<text x="494.5" y="178" fill="white" font-size="23" font-weight="600">VehicleFlow.AppHost</text>
+<rect x="842" y="135" width="270" height="70" rx="16" fill="#17344e" stroke="none" stroke-width="2"/>
+<text x="977" y="178" fill="white" font-size="23" font-weight="600">Resource service</text>
+<rect x="1170" y="135" width="280" height="70" rx="16" fill="#17344e" stroke="none" stroke-width="2"/>
+<text x="1310" y="178" fill="white" font-size="23" font-weight="600">Aspire dashboard</text>
+<path d="M269 170H315" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M669 170H837" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M1112 170H1165" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M495 205V242" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<rect x="50" y="247" width="1400" height="65" rx="16" fill="#dbe7f4" stroke="none" stroke-width="2"/>
+<text x="750" y="287" fill="#17344e" font-size="23" font-weight="600">Developer Control Plane (DCP)   ·   Starts and manages the API processes</text>
+<path d="M244 312V376" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M679 312V376" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M988 312V376" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<path d="M1297 312V376" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<rect x="50" y="381" width="388" height="114" rx="16" fill="#2257a3" stroke="none" stroke-width="2"/>
+<text x="244" y="427" fill="white" font-size="28" font-weight="700">Booking API</text>
+<text x="244" y="464" fill="white" font-size="22" font-weight="500">Outbox worker + producer</text>
+<rect x="536" y="381" width="286" height="114" rx="16" fill="#006958" stroke="none" stroke-width="2"/>
+<text x="679" y="427" fill="white" font-size="25" font-weight="700">Dispatch API 1</text>
+<text x="679" y="464" fill="white" font-size="22" font-weight="500">Consumer 1</text>
+<rect x="845" y="381" width="286" height="114" rx="16" fill="#006958" stroke="none" stroke-width="2"/>
+<text x="988" y="427" fill="white" font-size="25" font-weight="700">Dispatch API 2</text>
+<text x="988" y="464" fill="white" font-size="22" font-weight="500">Consumer 2</text>
+<rect x="1154" y="381" width="286" height="114" rx="16" fill="#006958" stroke="none" stroke-width="2"/>
+<text x="1297" y="427" fill="white" font-size="25" font-weight="700">Dispatch API 3</text>
+<text x="1297" y="464" fill="white" font-size="22" font-weight="500">Consumer 3</text>
+<rect x="40" y="568" width="1420" height="400" rx="16" fill="white" stroke="#b9cada" stroke-width="2"/>
+<text x="1060" y="608" fill="#17344e" font-size="19" font-weight="700">DOCKER COMPOSE    /    EXISTING INFRASTRUCTURE</text>
+<rect x="446" y="636" width="608" height="88" rx="16" fill="#eee7fa" stroke="#62389a" stroke-width="2"/>
+<text x="750" y="672" fill="#62389a" font-size="24" font-weight="700">Kafka broker 1   ·   3 partitions</text>
+<text x="750" y="705" fill="#62389a" font-size="21" font-weight="500">vehicleflow.booking-events.v1</text>
+<path d="M365 495V681H441" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+<text x="286" y="663" fill="#62389a" font-size="20" font-weight="600">Publish</text>
+<path d="M750 636V560" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" />
+
+<rect x="73" y="752" width="1354" height="188" rx="16" fill="#e8eff6" stroke="#b1c3d6" stroke-width="2"/>
+<text x="750" y="788" fill="#17344e" font-size="23" font-weight="700">SQL Server container   ·   127.0.0.1,14330</text>
+<rect x="103" y="807" width="621" height="111" rx="16" fill="white" stroke="#2257a3" stroke-width="2"/>
+<text x="413" y="851" fill="#2257a3" font-size="27" font-weight="700">VehicleFlow.Booking</text>
+<text x="413" y="890" fill="#17344e" font-size="20" font-weight="500">Tenants   ·   Customers   ·   Bookings   ·   OutboxMessages</text>
+<rect x="776" y="807" width="621" height="111" rx="16" fill="white" stroke="#006958" stroke-width="2"/>
+<text x="1086" y="851" fill="#006958" font-size="27" font-weight="700">VehicleFlowDispatch</text>
+<text x="1086" y="890" fill="#17344e" font-size="20" font-weight="500">DispatchBookings   ·   InboxMessages</text>
+<path d="M149 501V801" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<text x="238" y="727" fill="#2257a3" font-size="20" font-weight="600">Read / write</text>
+<path d="M679 501V511H1370V801" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M988 501V511H1370V801" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M1297 501V511H1370V801" fill="none" stroke="#49647a" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<text x="1224" y="667" fill="#006958" font-size="20" font-weight="600">All three replicas share</text>
+<text x="1224" y="696" fill="#006958" font-size="20" font-weight="600">the Dispatch database</text><rect x="540" y="520" width="770" height="40" rx="10" fill="#def4ed"/><text x="925" y="547" font-size="20" fill="#006958">Shared consumer group   ·   vehicleflow-dispatch-v1</text></g></svg>

@@ -96,6 +96,7 @@ These editable Mermaid diagrams follow a booking from API startup to the planned
 20. [From booking to Dispatch offset commit](docs/diagrams/20-dispatch-commit.svg)
 21. [Dispatch SQL and the automatic commit timer](docs/diagrams/21-dispatch-timer.svg)
 22. [Consumer memory for one and three partitions](docs/diagrams/22-consumer-memory.svg)
+23. [Aspire Phase 1 – Booking and Dispatch databases on one SQL Server](docs/diagrams/23-aspire-topology.md) · [Detailed SVG](docs/diagrams/23-aspire-topology.svg)
 
 ## Intended architecture
 
